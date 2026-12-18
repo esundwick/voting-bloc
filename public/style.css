@@ -8,6 +8,8 @@
   --tile-line: #ffffff;   /* 1px light tile border */
   --radius: 12px;
   --gap: 14px;
+  --flip: 0.45s;        /* flip duration */
+  --flip-mid: 0.065s;   /* moment the rotation passes 90deg (edge-on) with the curve below */
   --sans: "Space Grotesk Variable", "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", sans-serif;
 }
 
@@ -78,16 +80,38 @@ h1 {
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s ease;
+  transition: transform var(--flip) cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s ease;
   border-radius: var(--radius);
 }
 .tile.flipped .tile-inner { transform: rotateY(180deg); }
 
-/* Only the face currently facing the viewer may receive pointer events.
-   Without this, Chromium hit-tests the hidden backface of the front face and
-   clicks on the vote button land on the tile (flipping it back). */
-.tile:not(.flipped) .face-back { pointer-events: none; }
+/* Only the face currently facing the viewer is shown or clickable.
+   iOS Safari drops backface-visibility on a transformed element that also clips
+   (overflow: hidden, needed for the rounded corners), so the front face kept
+   painting — mirrored — through the back. Hide the away-facing face outright,
+   swapping at the edge-on moment of the rotation (--flip-mid) where the change
+   can't be seen. pointer-events: without it, Chromium hit-tests the hidden
+   backface of the front face and vote-button clicks land on the tile. */
+.tile:not(.flipped) .face-back,
 .tile.flipped .face-front { pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .face { transition: visibility 0s linear var(--flip-mid); }
+  .tile:not(.flipped) .face-back,
+  .tile.flipped .face-front {
+    visibility: hidden;
+    transition: visibility 0s linear var(--flip-mid);
+  }
+}
+
+/* Chromium doesn't propagate backface-visibility:hidden into descendants that get
+   their own stacking layer (e.g. the z-index:1 h2). Without this, the front title
+   keeps rendering — mirrored — over the back face after the flip. */
+.face *,
+.face-front::after {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
 
 
 .face {
