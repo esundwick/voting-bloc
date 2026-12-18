@@ -83,6 +83,13 @@ h1 {
 }
 .tile.flipped .tile-inner { transform: rotateY(180deg); }
 
+/* Only the face currently facing the viewer may receive pointer events.
+   Without this, Chromium hit-tests the hidden backface of the front face and
+   clicks on the vote button land on the tile (flipping it back). */
+.tile:not(.flipped) .face-back { pointer-events: none; }
+.tile.flipped .face-front { pointer-events: none; }
+
+
 .face {
   position: absolute;
   inset: 0;
