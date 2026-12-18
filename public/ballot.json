@@ -1,4 +1,6 @@
 {
+  "title": "Voting Bloc",
+  "intro": "Ten candidate projects for what Evan builds next. Flip a tile to read the pitch, then cast your one vote — you can switch it anytime.",
   "projects": [
     {
       "slug": "block-smarty",

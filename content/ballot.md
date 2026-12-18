@@ -1,3 +1,8 @@
+---
+title: Voting Bloc
+intro: Ten candidate projects for what Evan builds next. Flip a tile to read the pitch, then cast your one vote — you can switch it anytime.
+---
+
 # Block Smarty
 
 Hyper-local, for slow news days. A one-page glimpse at what's going on in your neighborhood today, with news and events pulled from multiple sources and summarized for a quick glance. Could easily evolve to have real estate listings, reader submissions, or even a local message board. Skip the crazies on Nextdoor and connect with your actual community.

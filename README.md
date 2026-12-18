@@ -21,7 +21,7 @@ Open **http://localhost:8787**.
 
 ## Content source of truth
 
-`content/ballot.md` — the ballot blurbs, copied from Evan's Obsidian note. Ten `# Title` sections, each followed by one paragraph (some with *italics*). Edit there, then `pnpm build`.
+`content/ballot.md` — the ballot blurbs, copied from Evan's Obsidian note. It opens with front matter for the page header (`title:` for the H1 and document title, `intro:` for the line under it), followed by ten `# Title` sections each with one paragraph (some with *italics*). Edit there, then `pnpm build` — the header text and tiles both come from this file.
 
 ## Closing a ballot (local CLI)
 

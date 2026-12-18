@@ -5,6 +5,8 @@
   const grid = document.getElementById("grid");
   const status = document.getElementById("status");
   const results = document.getElementById("results");
+  const pageTitle = document.getElementById("page-title");
+  const intro = document.getElementById("intro");
 
   const shuffle = (arr) => {
     for (let i = arr.length - 1; i > 0; i--) {
@@ -160,7 +162,14 @@
   };
 
   const init = async () => {
-    const { projects: projs } = await fetch("/ballot.json").then((r) => r.json());
+    const data = await fetch("/ballot.json").then((r) => r.json());
+    const { title, intro: introText, projects: projs } = data;
+    // Header text (h1 + intro) and document title come from the ballot markdown.
+    if (title) {
+      pageTitle.textContent = title;
+      document.title = title;
+    }
+    if (introText) intro.textContent = introText;
     build(projs);
 
     let ballot = null;
@@ -172,6 +181,8 @@
       const cur = await fetch("/api/vote").then((r) => r.json());
       if (cur.projectId) markVote(cur.projectId);
     } catch { /* first visit / API unavailable */ }
+
+    if (ballot && ballot.question && title) document.title = `${title} — ${ballot.question}`;
 
     if (ballot && ballot.status === "closed") {
       ballotClosed = true;

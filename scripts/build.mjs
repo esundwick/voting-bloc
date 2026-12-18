@@ -8,6 +8,28 @@ import path from "node:path";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const md = await readFile(path.join(root, "content/ballot.md"), "utf8");
 
+// Front matter at the top of ballot.md carries the page header:
+// ---
+// title: Voting Bloc
+// intro: One-line description...
+// ---
+const fm = md.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+let pageTitle = null;
+let intro = null;
+let body = md;
+if (fm) {
+  body = md.slice(fm[0].length);
+  for (const line of fm[1].split(/\r?\n/)) {
+    const m = line.match(/^(title|intro):\s*(.*)$/);
+    if (!m) continue;
+    if (m[1] === "title") pageTitle = m[2].trim();
+    else intro = m[2].trim();
+  }
+}
+if (!pageTitle || !intro) {
+  throw new Error("content/ballot.md needs front matter with title: and intro:");
+}
+
 const slugify = (s) =>
   s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
@@ -31,7 +53,7 @@ const colors = {
 
 const projects = [];
 let title = null;
-for (const raw of md.split(/\r?\n/)) {
+for (const raw of body.split(/\r?\n/)) {
   const line = raw.trim();
   if (!line) continue;
   const h = line.match(/^#\s+(.*)$/);
@@ -57,6 +79,6 @@ if (missing.length) throw new Error(`worker.js VALID_PROJECT_IDS missing slugs: 
 
 await writeFile(
   path.join(root, "public/ballot.json"),
-  JSON.stringify({ projects }, null, 2) + "\n"
+  JSON.stringify({ title: pageTitle, intro, projects }, null, 2) + "\n"
 );
-console.log(`Wrote public/ballot.json (${projects.length} projects)`);
+console.log(`Wrote public/ballot.json (${projects.length} projects, header: ${pageTitle})`);
