@@ -3,3 +3,4 @@ node_modules/
 .dev.vars
 .tmp-poll.sql
 .tmp-simulate.sql
+.DS_Store
