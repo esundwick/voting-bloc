@@ -6,7 +6,11 @@
     "build": "node scripts/build.mjs",
     "dev": "wrangler dev",
     "migrate:local": "wrangler d1 migrations apply voting-bloc --local",
-    "migrate:remote": "wrangler d1 migrations apply voting-bloc --remote"
+    "migrate:remote": "wrangler d1 migrations apply voting-bloc --remote",
+    "poll:close": "node scripts/poll.mjs close",
+    "poll:open": "node scripts/poll.mjs open",
+    "poll:new": "node scripts/poll.mjs new",
+    "poll:simulate": "node scripts/simulate.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/space-grotesk": "^5.2.8",

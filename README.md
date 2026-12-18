@@ -23,29 +23,55 @@ Open **http://localhost:8787**.
 
 `content/ballot.md` — the ballot blurbs, copied from Evan's Obsidian note. Ten `# Title` sections, each followed by one paragraph (some with *italics*). Edit there, then `pnpm build`.
 
+## Closing a ballot (local CLI)
+
+The ballot has a status (`open`/`closed`) in the `ballots` table; votes are keyed per ballot (`ballot_id` + `voter_id` unique). All of these run `wrangler d1 execute --local` under the hood — **local only**, nothing remote.
+
+```sh
+pnpm poll:simulate 25   # seed 25 simulated votes for the current ballot (deterministic, fixed seed; clears and re-seeds first)
+pnpm poll:close         # close the current ballot (sets closed_at; UI shows results, POST /api/vote -> 409)
+pnpm poll:open          # reopen the current ballot (voting works again, counts hidden)
+pnpm poll:new "Next question?"   # start a NEW ballot row (old ballots stay in the DB; only the newest is active)
+```
+
+## Closed state
+
+When the ballot is closed, `GET /api/ballot` returns `{status:"closed", results:[{projectId, votes}, …]}` and the page shows the results **above the grid, below the intro**: a bordered winner panel (title, full description, vote count, accent dot/left border in the winner's tile color) plus a compact 2nd/3rd-place list (ties share a place, ordered by count then ballot order). All 10 tiles still flip on click, but every vote button is disabled ("Voting closed"; a device's existing vote still shows "Voted ✓"). While open, `GET /api/ballot` returns no counts — tallies stay hidden until close.
+
 ## API
 
 | Route | Method | Behavior |
 |---|---|---|
-| `/api/vote` | `GET` | Returns `{projectId}` for the current voter's cookie, or `null`. |
-| `/api/vote` | `POST` | Body `{projectId}`. Validates against the 10 known slugs (400 otherwise). Upserts the vote and returns `{ok:true, message:"Vote logged", projectId}`. |
+| `/api/ballot` | `GET` | Current ballot's `{id, slug, question, status}`; adds `closedAt` + `results` (per-project counts) **only when closed**. |
+| `/api/vote` | `GET` | Returns `{projectId}` for the current voter's cookie on the current ballot, or `null`. |
+| `/api/vote` | `POST` | Body `{projectId}`. Validates against the 10 known slugs (400 otherwise). **409 `{"error":"Voting is closed for this ballot"}` when closed.** Upserts the vote and returns `{ok:true, message:"Vote logged", projectId}`. |
 
 ## Vote rules
 
-- **One vote per device.** Identity is a server-minted opaque UUID in an HttpOnly, SameSite=Lax cookie (`voter_id`, 1-year max-age). The server never trusts a client-supplied id — no `POST /api/vote` body field can change who you are.
-- **Switchable.** Voting for a different project updates the existing row (upsert on the unique `voter_id`). Re-voting the same project is idempotent.
-- **No counts anywhere.** The UI only ever shows *your* current choice ("Voted ✓" on that tile). No tallies are exposed.
+- **One vote per device, per ballot.** Identity is a server-minted opaque UUID in an HttpOnly, SameSite=Lax cookie (`voter_id`, 1-year max-age). The server never trusts a client-supplied id — no `POST /api/vote` body field can change who you are.
+- **Switchable.** Voting for a different project updates the existing row (upsert on the unique `(ballot_id, voter_id)`). Re-voting the same project is idempotent.
+- **No counts while open.** The UI only ever shows *your* current choice ("Voted ✓" on that tile). Tallies are exposed only once the ballot is closed.
 - **No accounts, no PII.** IPs are not logged; the DB stores only the opaque voter id and project id.
 
 ## Schema (D1)
 
 ```sql
-CREATE TABLE votes (
-  voter_id   TEXT PRIMARY KEY,      -- opaque cookie uuid
-  project_id TEXT NOT NULL,          -- one of the 10 ballot slugs
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+CREATE TABLE ballots (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug       TEXT NOT NULL UNIQUE,
+  question   TEXT NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+  opened_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  closed_at  TEXT
 );
-CREATE INDEX idx_votes_project ON votes(project_id);
+CREATE TABLE votes (
+  ballot_id  INTEGER NOT NULL REFERENCES ballots(id),
+  voter_id   TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (ballot_id, voter_id)
+);
+CREATE INDEX idx_votes_project ON votes(ballot_id, project_id);
 ```
 
 Migration lives in `migrations/0001_init.sql`; local D1 state is in `.wrangler/state` (gitignored).
@@ -63,14 +89,6 @@ When it's time to ship:
 3. `wrangler deploy` (assets ship alongside the worker). Add a custom domain route (e.g. `vote.evansundwick.com`) in the Cloudflare dashboard.
 
 No deploy, remote, or push has been done — this repo is local-only by design.
-## Future (not built): close a vote, keep an archive, new ballots
+## Future (not built): archive pages for past ballots
 
-Evan wants to be able to **close a vote** when he's satisfied with it, keep that ballot as an
-**archive page with the result at the top**, and then put up new ballots. Deferred to a future
-deploy.
-
-The current schema is single-ballot: `votes` has no ballot id, no closed/open state and no history.
-A multi-ballot version will need something like: a `ballots` table (id/slug, question/intro,
-status `open`/`closed`, opened_at/closed_at) and a `votes` keyed by `(ballot_id, voter_id)` so a
-voter's one vote applies per ballot, plus an archive view that aggregates counts for closed
-ballots. Keep the existing rule that tallies are only shown once a ballot is closed.
+The multi-ballot schema is now **in place** (`ballots` table with open/closed status, votes keyed per ballot). What's still to build: when a new ballot opens, the previous closed ballot becomes a **static archive page** mirroring this closed experience (frozen results at the top, tiles still flippable, no voting). Until then the site stays single-active-ballot; closed ballots and their votes stay in the DB untouched.
