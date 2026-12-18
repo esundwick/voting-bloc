@@ -10,13 +10,20 @@
     "poll:close": "node scripts/poll.mjs close",
     "poll:open": "node scripts/poll.mjs open",
     "poll:new": "node scripts/poll.mjs new",
-    "poll:simulate": "node scripts/simulate.mjs"
+    "poll:simulate": "node scripts/simulate.mjs",
+    "poll:close:remote": "node scripts/poll.mjs close --remote",
+    "poll:open:remote": "node scripts/poll.mjs open --remote",
+    "poll:new:remote": "node scripts/poll.mjs new --remote",
+    "poll:simulate:remote": "node scripts/simulate.mjs --remote"
   },
   "devDependencies": {
     "@fontsource-variable/space-grotesk": "^5.2.8",
     "wrangler": "^4.175.0"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild", "workerd"]
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "workerd"
+    ]
   }
 }

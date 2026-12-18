@@ -1,7 +1,12 @@
-// Seed N simulated votes for the current (open) ballot in the LOCAL D1 db,
+// Seed N simulated votes for the current (open) ballot in a D1 db,
 // from N distinct deterministic voter UUIDs, with a fixed distribution so
 // there is a clear winner. Deterministic: same N -> same votes (fixed seed).
-// Usage: node scripts/simulate.mjs [N]   -> pnpm poll:simulate 25
+// Clears the current ballot's existing votes first.
+// Usage: node scripts/simulate.mjs [N] [--remote]   -> pnpm poll:simulate 25 [--remote]
+//
+// Local is the default (wrangler --local, .wrangler/state). Pass --remote to target
+// the deployed D1 database — that writes fake votes to production, so the target is
+// printed loudly before anything is written.
 import { writeFile, unlink, readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -10,9 +15,21 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const tmp = path.join(root, ".tmp-simulate.sql");
 
-const N = Number(process.argv[2] ?? 25);
+// Parse args: --remote (or --local) anywhere; the remaining positional is N.
+const argv = process.argv.slice(2);
+let remote = false;
+for (const a of argv) {
+  if (a === "--remote") remote = true;
+  else if (a === "--local") remote = false;
+  else if (a.startsWith("-")) {
+    console.error(`Unknown flag: ${a}\nUsage: node scripts/simulate.mjs [N] [--remote]`);
+    process.exit(1);
+  }
+}
+const pos = argv.filter((a) => a !== "--remote" && a !== "--local");
+const N = Number(pos[0] ?? 25);
 if (!Number.isInteger(N) || N < 3) {
-  console.error("Usage: node scripts/simulate.mjs N (N >= 3, default 25)");
+  console.error("Usage: node scripts/simulate.mjs [N] [--remote] (N >= 3, default 25)");
   process.exit(1);
 }
 
@@ -88,11 +105,15 @@ const sql =
     .join("\n") +
   "\n";
 
+const target = remote ? "REMOTE" : "LOCAL";
+console.log(`Seeding ${voters.length} simulated votes (seed ${SEED}) into ${target} D1…`);
+if (remote) {
+  console.log("  !! TARGETING THE REMOTE (DEPLOYED) DATABASE — this clears and re-seeds real votes on it !!");
+}
 await writeFile(tmp, sql);
-console.log(`Seeding ${voters.length} simulated votes (seed ${SEED}) into local D1…`);
 const r = spawnSync(
   "pnpm",
-  ["exec", "wrangler", "d1", "execute", "voting-bloc", "--local", "--file", tmp],
+  ["exec", "wrangler", "d1", "execute", "voting-bloc", remote ? "--remote" : "--local", "--file", tmp],
   { cwd: root, stdio: "inherit" }
 );
 await unlink(tmp).catch(() => {});
