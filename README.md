@@ -63,3 +63,14 @@ When it's time to ship:
 3. `wrangler deploy` (assets ship alongside the worker). Add a custom domain route (e.g. `vote.evansundwick.com`) in the Cloudflare dashboard.
 
 No deploy, remote, or push has been done — this repo is local-only by design.
+## Future (not built): close a vote, keep an archive, new ballots
+
+Evan wants to be able to **close a vote** when he's satisfied with it, keep that ballot as an
+**archive page with the result at the top**, and then put up new ballots. Deferred to a future
+deploy.
+
+The current schema is single-ballot: `votes` has no ballot id, no closed/open state and no history.
+A multi-ballot version will need something like: a `ballots` table (id/slug, question/intro,
+status `open`/`closed`, opened_at/closed_at) and a `votes` keyed by `(ballot_id, voter_id)` so a
+voter's one vote applies per ballot, plus an archive view that aggregates counts for closed
+ballots. Keep the existing rule that tallies are only shown once a ballot is closed.
